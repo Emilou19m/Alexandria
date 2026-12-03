@@ -247,6 +247,78 @@ progress::-moz-progress-bar { background: var(--ochre); border-radius: 999px; }
   font-weight: 700;
 }
 .actions-parcours { margin-bottom: .9rem; }
+.modes-parcours { margin: .55rem 0 .75rem; }
+.modes-parcours button[aria-pressed="true"] { background: var(--green-soft); border-color: #9eb6a1; font-weight: 650; }
+.carte {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.carte-commandes {
+  padding: .6rem .75rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: .4rem;
+  row-gap: .35rem;
+  border-bottom: 1px solid var(--line);
+}
+.carte-commandes button { min-width: 44px; }
+.carte-commandes button[data-zoom="in"], .carte-commandes button[data-zoom="out"] { font-size: 1.3rem; padding: 0; }
+.carte-commandes output { min-width: 3.8rem; text-align: center; font-variant-numeric: tabular-nums; }
+.carte-surface {
+  position: relative;
+  background: radial-gradient(circle, #c2cec3 1px, transparent 1.2px) 2px 2px / 22px 22px, #f3f6ef;
+}
+.carte-liens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.carte-defilement {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: clamp(360px, 58vh, 660px);
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+}
+.carte-defilement:focus-visible { outline: 3px solid #9a5d19; outline-offset: -3px; }
+.carte-defilement.carte-en-deplacement { cursor: grabbing; }
+.carte-emprise { position: relative; overflow: hidden; }
+.carte-noeuds { position: absolute; transform-origin: 0 0; }
+.noeud-competence {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .35rem;
+  padding: .65rem .75rem;
+  text-align: left;
+  border: 1px solid #869c8c;
+  border-left: 4px solid #aebfb2;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #183a2621;
+}
+.noeud-competence[data-avancement="en-cours"] { border-left-color: #a76b22; }
+.noeud-competence[data-avancement="maitrise"] { border-left-color: #397354; background: #e7f2e7; }
+.noeud-titre {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: .94rem;
+  line-height: 1.18;
+  font-weight: 700;
+}
+.noeud-statut { color: var(--muted); font-size: .81rem; }
+#detail-competence article { box-shadow: none; margin-bottom: .85rem; }
+#detail-competence article h3 { font: 1.55rem/1.16 var(--display); }
+@media (max-width: 760px) {
+  .carte-defilement { height: clamp(320px, 52vh, 520px); }
+  .carte-commandes { padding-inline: .5rem; }
+}
 
 .palier { margin-top: 1.5rem; }
 #panneau-travail .palier:first-child { margin-top: 0; }
@@ -410,7 +482,25 @@ fieldset input { accent-color: var(--forest); flex: none; }
 <section id="panneau-travail" aria-label="Exercices à travailler" hidden></section>
 <div id="panneau-parcours">
 <div class="barre actions-parcours"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="reutiliser">Réutiliser une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
-<div id="competences"></div>
+<div class="barre modes-parcours" id="modes-parcours" role="group" aria-label="Affichage des compétences" hidden>
+<button type="button" id="mode-carte" aria-pressed="true">Carte</button>
+<button type="button" id="mode-liste" aria-pressed="false">Liste</button>
+</div>
+<div class="carte" id="carte-competences" hidden>
+<div class="carte-commandes" role="group" aria-label="Zoom de la carte">
+<button type="button" data-zoom="out" aria-label="Dézoomer">−</button>
+<output aria-label="Niveau de zoom">100 %</output>
+<button type="button" data-zoom="in" aria-label="Zoomer">+</button>
+<button type="button" data-zoom="fit">Vue d’ensemble</button>
+</div>
+<div class="carte-surface">
+<canvas class="carte-liens" aria-hidden="true"></canvas>
+<div class="carte-defilement" tabindex="0" role="region" aria-label="Carte des prérequis">
+<div class="carte-emprise"><div class="carte-noeuds"></div></div>
+</div>
+</div>
+</div>
+<div id="competences" hidden></div>
 </div>
 </div>
 </section>
@@ -460,7 +550,12 @@ fieldset input { accent-color: var(--forest); flex: none; }
 </div>
 </form>
 </dialog>
+<dialog id="detail-competence" aria-label="Détail de la compétence">
+<div id="detail-contenu"></div>
+<button type="button" id="fermer-detail">Fermer</button>
+</dialog>
 <script src="model.js"></script>
+<script src="map.js?v=1"></script>
 <script>
 'use strict';
 const byId = id => document.getElementById(id);
@@ -476,6 +571,8 @@ let saveAccountState = null;
 let editingExercise = null;
 let openedAttempt = null;
 let workView = false;
+let courseView = 'map';
+let detailId = null;
 
 function notify(message, error = false) {
   const box = byId('etat');
@@ -602,7 +699,7 @@ function updateStatus(skill, status) {
   notify('Progression enregistrée.');
 }
 
-function skillCard(skill, skillsById) {
+function skillCard(skill, skillsById, inDialog = false) {
   const current = skillStatus(skill.id);
   const card = element('article', undefined, current === 'maitrise' ? 'maitrise' : '');
   card.id = 'competence-' + skill.id;
@@ -617,9 +714,12 @@ function skillCard(skill, skillsById) {
     links.append(element('span', met ? 'Prérequis maîtrisés' : 'Prérequis'));
     for (const id of skill.prerequisites) {
       links.append(button(skillsById.get(id).title, () => {
-        const target = byId('competence-' + id);
-        target.focus();
-        target.scrollIntoView({block:'center'});
+        if (inDialog) openSkillDetail(id);
+        else {
+          const target = byId('competence-' + id);
+          target.focus();
+          target.scrollIntoView({block:'center'});
+        }
       }));
     }
     card.append(links);
@@ -645,6 +745,36 @@ function skillCard(skill, skillsById) {
   return card;
 }
 
+function openSkillDetail(id) {
+  const skill = activeCourse()?.skills.find(item => item.id === id);
+  if (!skill) return;
+  detailId = id;
+  const dialog = byId('detail-competence');
+  renderSkillDetail(activeCourse());
+  if (!dialog.open) dialog.showModal();
+  byId('fermer-detail').focus();
+}
+
+function renderSkillDetail(course) {
+  const dialog = byId('detail-competence');
+  const content = byId('detail-contenu');
+  const skill = course?.skills.find(item => item.id === detailId);
+  if (!skill) {
+    if (dialog.open) dialog.close();
+    content.replaceChildren();
+    return;
+  }
+  const expanded = content.querySelector('.exercices')?.open;
+  const card = skillCard(skill, new Map(course.skills.map(item => [item.id,item])), true);
+  if (expanded) card.querySelector('.exercices').open = true;
+  content.replaceChildren(card);
+}
+
+function focusSkill(id) {
+  const control = byId('competence-' + id) ?? byId('noeud-' + id);
+  control?.focus();
+}
+
 function render() {
   const course = activeCourse();
   const list = byId('liste');
@@ -664,7 +794,10 @@ function render() {
   byId('parcours').hidden = !course;
   byId('exporter-parcours').disabled = !course;
   byId('exporter-progression').disabled = !course;
-  if (!course) return;
+  if (!course) {
+    if (byId('detail-competence').open) byId('detail-competence').close();
+    return;
+  }
 
   byId('reutiliser').disabled = !Object.values(state.library).some(skill => !course.skills.some(item => item.id === skill.id));
   byId('discipline').textContent = course.discipline;
@@ -688,6 +821,18 @@ function render() {
   }
   const container = byId('competences');
   container.replaceChildren();
+  const hasSkills = course.skills.length > 0;
+  const showMap = hasSkills && courseView === 'map';
+  byId('modes-parcours').hidden = !hasSkills;
+  byId('mode-carte').setAttribute('aria-pressed', String(showMap));
+  byId('mode-liste').setAttribute('aria-pressed', String(!showMap));
+  byId('carte-competences').hidden = !showMap;
+  container.hidden = !hasSkills || showMap;
+  if (byId('detail-competence').open) renderSkillDetail(course);
+  if (showMap) {
+    competencyMap.update(course);
+    return;
+  }
   const depth = levels(course.skills);
   const skillsById = new Map(course.skills.map(skill => [skill.id, skill]));
   const groups = new Map();
@@ -763,9 +908,12 @@ byId('formulaire').addEventListener('submit', event => {
     }
     byId('edition').close();
     render();
-    const target = mode === 'course' ? byId('titre') : byId('competence-' + id);
-    target.tabIndex = -1;
-    target.focus();
+    if (mode === 'course') {
+      byId('titre').tabIndex = -1;
+      byId('titre').focus();
+    } else {
+      focusSkill(id);
+    }
     notify('Modifications enregistrées.');
   } catch (error) {
     byId('erreur-formulaire').textContent = error.message;
@@ -943,7 +1091,7 @@ byId('form-exercice').onsubmit = event => {
     commit({...state, exercises:{...state.exercises, [id]:updated}});
     byId('exercice').close();
     render();
-    byId('competence-' + skill.id).querySelector('.exercices').open = true;
+    byId('competence-' + skill.id)?.querySelector('.exercices')?.setAttribute('open','');
     notify('Exercice enregistré.');
   } catch (error) {
     byId('erreur-exercice').textContent = error.message;
@@ -1003,11 +1151,25 @@ byId('reutiliser').onclick = () => {
     putCourse({...course, skills:[...course.skills, {...skill, prerequisites:[]}]});
     byId('bibliotheque').close();
     render();
-    byId('competence-' + skill.id).focus();
+    focusSkill(skill.id);
   }))));
   byId('bibliotheque').showModal();
 };
 byId('fermer-bibliotheque').onclick = () => byId('bibliotheque').close();
+
+for (const [id, mode] of [['mode-carte','map'],['mode-liste','list']]) {
+  byId(id).onclick = () => {
+    courseView = mode;
+    render();
+  };
+}
+byId('fermer-detail').onclick = () => byId('detail-competence').close();
+byId('detail-competence').addEventListener('close', () => {
+  const id = detailId;
+  detailId = null;
+  byId('detail-contenu').replaceChildren();
+  if (id !== null) focusSkill(id);
+});
 
 byId('creer').onclick = () => openEditor('course');
 byId('ajouter').onclick = () => openEditor('skill');
@@ -1027,6 +1189,9 @@ byId('exporter-progression').onclick = () => {
   const attempts = Object.values(state.attempts).filter(attempt => ids.has(attempt.skillId));
   download({...courseProgress(course.id), attempts}, 'progression-' + course.id + '.json');
 };
+const competencyMap = createCompetencyMap(byId('carte-competences'), {
+  openSkill:openSkillDetail, getStatus:skillStatus, statusLabels:statuses
+});
 render();
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
