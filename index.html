@@ -36,6 +36,13 @@ summary{cursor:pointer;color:var(--vert);padding:.35rem 0}
 #description,article p,#mesure{white-space:pre-wrap;color:var(--secondaire)}
 progress{width:100%;height:.65rem;display:block;margin:.7rem 0 1.15rem;accent-color:var(--vert)}
 .palier{margin-top:1.65rem}
+.vues-parcours{margin:0 0 1.15rem}
+.vues-parcours [aria-pressed="true"]{background:var(--vert);border-color:var(--vert);color:white}
+.file-exercices{display:grid;gap:.45rem}
+.ligne-exercice{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.65rem .85rem;border:1px solid var(--trait);border-radius:8px;background:var(--blanc)}
+.ligne-exercice div{flex:1 1 11rem;min-width:0;overflow-wrap:anywhere}
+.ligne-exercice small{color:var(--secondaire);display:block}
+.ligne-exercice button{flex:none}
 .grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:.8rem}
 article{scroll-margin:1rem}
 #compte{margin:0 0 1.15rem;border-bottom:1px solid var(--trait);padding-bottom:1rem}
@@ -98,8 +105,15 @@ dialog .barre{justify-content:flex-end}
 <p id="description" hidden></p>
 <p id="mesure"></p>
 <progress id="jauge" value="0" max="1" aria-label="Compétences maîtrisées"></progress>
+<div class="barre vues-parcours" role="group" aria-label="Vue du parcours">
+<button type="button" id="vue-parcours" aria-controls="panneau-parcours" aria-pressed="true">Parcours</button>
+<button type="button" id="vue-travail" aria-controls="panneau-travail" aria-pressed="false">À travailler</button>
+</div>
+<section id="panneau-travail" aria-label="Exercices à travailler" hidden></section>
+<div id="panneau-parcours">
 <div class="barre"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="reutiliser">Réutiliser une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
 <div id="competences"></div>
+</div>
 </div>
 </section>
 </main>
@@ -163,6 +177,7 @@ let importType = null;
 let saveAccountState = null;
 let editingExercise = null;
 let openedAttempt = null;
+let workView = false;
 
 function notify(message, error = false) {
   const box = byId('etat');
@@ -364,6 +379,14 @@ function render() {
   byId('jauge').max = total || 1;
   byId('jauge').value = mastered;
 
+  byId('vue-parcours').setAttribute('aria-pressed', String(!workView));
+  byId('vue-travail').setAttribute('aria-pressed', String(workView));
+  byId('panneau-parcours').hidden = workView;
+  byId('panneau-travail').hidden = !workView;
+  if (workView) {
+    renderWork(course);
+    return;
+  }
   const container = byId('competences');
   container.replaceChildren();
   const depth = levels(course.skills);
@@ -508,6 +531,61 @@ byId('fichier').addEventListener('change', async event => {
   }
 });
 
+function showWork(value) {
+  workView = value;
+  render();
+  byId(value ? 'vue-travail' : 'vue-parcours').focus();
+}
+
+byId('vue-travail').onclick = () => showWork(true);
+byId('vue-parcours').onclick = () => showWork(false);
+
+function renderWork(course) {
+  const panel = byId('panneau-travail');
+  panel.replaceChildren();
+  const groups = studyQueue(course, state);
+  const sections = [
+    {items:groups.resume, title:'En cours', action:'Reprendre'},
+    {items:groups.review, title:'À revoir', action:'Refaire'},
+    {items:groups.ready, title:'À commencer', action:'Commencer'}
+  ];
+
+  for (const {items, title, action} of sections) {
+    if (!items.length) continue;
+    const section = element('section', undefined, 'palier');
+    const list = element('div', undefined, 'file-exercices');
+    section.append(element('h2', title), list);
+    for (const {exercise, skill, ongoing} of items) {
+      const row = element('div', undefined, 'ligne-exercice');
+      const labels = element('div');
+      labels.append(element('strong', exercise.title), element('small', skill.title));
+      const control = button(action, () => run(() => beginExercise(exercise, ongoing)));
+      control.setAttribute('aria-label', action + ' « ' + exercise.title + ' » (' + skill.title + ')');
+      row.append(labels, control);
+      list.append(row);
+    }
+    panel.append(section);
+  }
+
+  if (!panel.childElementCount) {
+    const message = groups.count === 0
+      ? 'Ajoute un exercice à une compétence de ce parcours pour commencer.'
+      : (groups.blocked ? 'Des exercices apparaîtront ici quand leurs prérequis seront maîtrisés.'
+        : 'Tu n’as pas d’exercice à reprendre, revoir ou commencer dans ce parcours.');
+    panel.append(element('p', message), button('Voir les compétences', () => showWork(false)));
+  }
+}
+
+function beginExercise(exercise, ongoing) {
+  if (ongoing) {
+    openAttempt(ongoing);
+    return;
+  }
+  const attempt = makeAttempt(exercise);
+  commit({...state, attempts:{...state.attempts, [attempt.id]:attempt}});
+  openAttempt(attempt);
+}
+
 function exerciseList(skill) {
   const section = element('details', undefined, 'exercices');
   const exercises = Object.values(state.exercises).filter(exercise => exercise.skillId === skill.id);
@@ -518,14 +596,8 @@ function exerciseList(skill) {
       .sort((a,b) => b.startedAt.localeCompare(a.startedAt));
     const ongoing = attempts.find(attempt => !attempt.result);
     row.append(element('span', exercise.title),
-      button(ongoing ? 'Reprendre' : 'Commencer', () => run(() => {
-        if (ongoing) openAttempt(ongoing);
-        else {
-          const attempt = makeAttempt(exercise);
-          commit({...state, attempts:{...state.attempts, [attempt.id]:attempt}});
-          openAttempt(attempt);
-        }
-      })), button('Modifier l’exercice', () => openExercise(skill, exercise)));
+      button(ongoing ? 'Reprendre' : 'Commencer', () => run(() => beginExercise(exercise, ongoing))),
+      button('Modifier l’exercice', () => openExercise(skill, exercise)));
     section.append(row);
     if (attempts.some(attempt => attempt.result)) {
       const history = element('details');
@@ -609,7 +681,8 @@ function saveAttempt(result) {
     commit({...state, mastery, attempts:{...state.attempts, [attempt.id]:attempt}});
     byId('tentative').close();
     render();
-    byId('competence-' + attempt.skillId)?.querySelector('.exercices')?.setAttribute('open','');
+    if (workView) byId('vue-travail').focus();
+    else byId('competence-' + attempt.skillId)?.querySelector('.exercices')?.setAttribute('open','');
     notify(result ? 'Tentative enregistrée.' : 'Réponse enregistrée.');
   } catch (error) {
     byId('erreur-tentative').textContent = error.message;

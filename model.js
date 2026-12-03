@@ -135,3 +135,39 @@ function mergeImportedAttempts(included = []) {
   }
   return result;
 }
+
+function studyQueue(course, workspace) {
+  const groups = {resume:[], review:[], ready:[], count:0, blocked:0};
+  const skills = new Map(course.skills.map(skill => [skill.id, skill]));
+  const attempts = new Map();
+  for (const attempt of Object.values(workspace.attempts)) {
+    const history = attempts.get(attempt.exerciseId) ?? {ongoing:null, latest:null};
+    if (!attempt.result && (!history.ongoing || Date.parse(attempt.startedAt) > Date.parse(history.ongoing.startedAt))) history.ongoing = attempt;
+    if (attempt.result && (!history.latest || Date.parse(attempt.completedAt) > Date.parse(history.latest.completedAt))) history.latest = attempt;
+    attempts.set(attempt.exerciseId, history);
+  }
+
+  const exercises = new Map();
+  for (const exercise of Object.values(workspace.exercises)) {
+    if (!skills.has(exercise.skillId)) continue;
+    if (!exercises.has(exercise.skillId)) exercises.set(exercise.skillId, []);
+    exercises.get(exercise.skillId).push(exercise);
+  }
+
+  const isMastered = id => workspace.mastery[id]?.status === 'maitrise';
+  for (const skill of course.skills) {
+    const accessible = skill.prerequisites.every(isMastered);
+    for (const exercise of exercises.get(skill.id) ?? []) {
+      groups.count += 1;
+      const {ongoing, latest} = attempts.get(exercise.id) ?? {};
+      const item = {exercise, skill, ongoing};
+      if (ongoing) groups.resume.push(item);
+      else if (latest?.result === 'a-revoir') groups.review.push(item);
+      else if (!latest && !isMastered(skill.id)) {
+        if (accessible) groups.ready.push(item);
+        else groups.blocked += 1;
+      }
+    }
+  }
+  return groups;
+}
