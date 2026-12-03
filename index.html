@@ -38,6 +38,15 @@ progress{width:100%;height:.65rem;display:block;margin:.7rem 0 1.15rem;accent-co
 .palier{margin-top:1.65rem}
 .grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:.8rem}
 article{scroll-margin:1rem}
+#compte{margin:0 0 1.15rem;border-bottom:1px solid var(--trait);padding-bottom:1rem}
+#connexion{display:grid;gap:.45rem}
+#connexion label,#form-exercice label,#form-tentative label{display:grid;gap:.25rem}
+#compte p{font-size:.9rem;margin:.5rem 0}
+#statut-sync.erreur{color:#9e3325}
+.exercices{border-top:1px solid var(--trait);margin-top:.75rem;padding-top:.45rem}
+.entrainement{display:flex;align-items:center;justify-content:space-between;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
+#enonce-tentative,#corrige-tentative,#reponse-enregistree{white-space:pre-wrap}
+#erreur-exercice,#erreur-tentative{color:#9e3325}
 article.maitrise{border-color:#8aa995;background:#f3f8f0}
 article .barre{margin-top:.55rem}
 article label{display:grid;gap:.25rem;font-size:.88rem;color:var(--secondaire)}
@@ -58,6 +67,19 @@ dialog .barre{justify-content:flex-end}
 <header><a href="./">Alexandria</a></header>
 <main>
 <aside aria-label="Bibliothèque de parcours">
+<details id="compte"><summary>Compte et synchronisation</summary>
+<p id="statut-sync" role="status">Mode local</p>
+<form id="connexion">
+<label>Adresse e-mail<input id="adresse" type="email" autocomplete="username" required></label>
+<label>Mot de passe<input id="mot-de-passe" type="password" autocomplete="current-password" required></label>
+<button type="submit">Se connecter</button>
+</form>
+<div class="barre" id="session" hidden>
+<button id="synchroniser" type="button">Synchroniser</button>
+<button id="migrer" type="button" hidden>Copier mes données locales</button>
+<button id="deconnexion" type="button">Se déconnecter</button>
+</div>
+</details>
 <h2>Mes parcours</h2>
 <nav class="liste" id="liste" aria-label="Parcours"></nav>
 <button type="button" class="primaire" id="creer">Nouveau parcours</button>
@@ -76,7 +98,7 @@ dialog .barre{justify-content:flex-end}
 <p id="description" hidden></p>
 <p id="mesure"></p>
 <progress id="jauge" value="0" max="1" aria-label="Compétences maîtrisées"></progress>
-<div class="barre"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
+<div class="barre"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="reutiliser">Réutiliser une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
 <div id="competences"></div>
 </div>
 </section>
@@ -93,17 +115,54 @@ dialog .barre{justify-content:flex-end}
 <div class="barre"><button id="annuler" type="button">Annuler</button><button class="primaire" type="submit">Enregistrer</button></div>
 </form>
 </dialog>
+<dialog id="bibliotheque" aria-labelledby="titre-bibliotheque">
+<h2 id="titre-bibliotheque">Réutiliser une compétence</h2>
+<div id="bibliotheque-liste" class="liste"></div>
+<button type="button" id="fermer-bibliotheque">Fermer</button>
+</dialog>
+<dialog id="exercice" aria-labelledby="titre-exercice">
+<form id="form-exercice">
+<h2 id="titre-exercice">Exercice</h2>
+<label>Titre<input id="nom-exercice" required maxlength="160"></label>
+<label>Type<select id="type-exercice"><option value="fixed">Énoncé figé</option><option value="parameterized">Énoncé paramétré</option></select></label>
+<label>Énoncé<textarea id="enonce" required maxlength="5000"></textarea></label>
+<label>Corrigé<textarea id="corrige" required maxlength="5000"></textarea></label>
+<label id="champ-variantes" hidden>Variantes (JSON)<textarea id="variantes" spellcheck="false" placeholder='[{"a":2,"b":3,"somme":5},{"a":4,"b":5,"somme":9}]'></textarea><small>Utilise des marqueurs comme {{a}}, {{b}} et {{somme}} dans l’énoncé et le corrigé.</small></label>
+<p id="erreur-exercice" role="alert" hidden></p>
+<div class="barre"><button id="fermer-exercice" type="button">Annuler</button><button class="primaire">Enregistrer</button></div>
+</form>
+</dialog>
+<dialog id="tentative" aria-labelledby="titre-tentative">
+<form id="form-tentative">
+<h2 id="titre-tentative"></h2>
+<p id="enonce-tentative"></p>
+<label id="champ-reponse">Ta réponse<textarea id="reponse" maxlength="10000"></textarea></label>
+<p id="reponse-enregistree" hidden></p>
+<details id="solution-tentative"><summary>Voir le corrigé</summary><p id="corrige-tentative"></p></details>
+<p id="erreur-tentative" role="alert" hidden></p>
+<div class="barre">
+<button id="fermer-tentative" type="button">Fermer</button>
+<button id="enregistrer-brouillon" type="button">Enregistrer ma réponse</button>
+<button id="reessayer" type="submit" value="a-revoir">À revoir</button>
+<button id="reussi" class="primaire" type="submit" value="reussi">Réussi</button>
+</div>
+</form>
+</dialog>
+<script src="model.js"></script>
 <script>
 'use strict';
 const byId = id => document.getElementById(id);
 const storageKey = 'alexandria.v1';
 const statuses = {'a-faire':'À découvrir', 'en-cours':'En cours', 'maitrise':'Maîtrisée'};
 const newId = () => globalThis.crypto?.randomUUID?.() ?? ('id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
-const emptyState = () => ({courses: [], progress: {}, active: null});
+const emptyState = () => prepareState({courses: [], progress: {}, active: null});
 let state = emptyState();
 let storageReadable = true;
 let editing = null;
 let importType = null;
+let saveAccountState = null;
+let editingExercise = null;
+let openedAttempt = null;
 
 function notify(message, error = false) {
   const box = byId('etat');
@@ -114,7 +173,8 @@ function notify(message, error = false) {
 function commit(nextState) {
   if (!storageReadable) throw new Error('Les données enregistrées sont inaccessibles. Recharge la page avant de les modifier.');
   try {
-    localStorage.setItem(storageKey, JSON.stringify(nextState));
+    if (saveAccountState) saveAccountState(state, nextState);
+    else localStorage.setItem(storageKey, JSON.stringify(nextState));
   } catch {
     throw new Error('Le navigateur n’a pas pu enregistrer la modification. Tes données précédentes ont été conservées.');
   }
@@ -186,7 +246,7 @@ try {
     if (!object(saved) || !Array.isArray(saved.courses) || !object(saved.progress)) fail('Format de sauvegarde inconnu.');
     saved.courses.forEach(validateCourse);
     Object.values(saved.progress).forEach(validateProgress);
-    state = saved;
+    state = prepareState(saved);
   }
 } catch {
   storageReadable = false;
@@ -195,9 +255,14 @@ try {
 
 function activeCourse() { return state.courses.find(course => course.id === state.active); }
 function courseProgress(id) {
-  return state.progress[id] ?? {type:'alexandria.progression', schema:1, courseId:id, entries:{}};
+  const legacy = state.progress[id] ?? {type:'alexandria.progression', schema:1, courseId:id, entries:{}};
+  const entries = {...legacy.entries};
+  for (const skill of state.courses.find(course => course.id === id)?.skills ?? []) {
+    if (state.mastery[skill.id]) entries[skill.id] = state.mastery[skill.id];
+  }
+  return {...legacy, entries};
 }
-function skillStatus(courseId, skillId) { return courseProgress(courseId).entries[skillId]?.status ?? 'a-faire'; }
+function skillStatus(skillId) { return state.mastery[skillId]?.status ?? 'a-faire'; }
 
 function element(tag, label, className) {
   const node = document.createElement(tag);
@@ -217,17 +282,15 @@ function run(action) {
   try { action(); } catch (error) { notify(error.message, true); }
 }
 
-function updateStatus(course, skill, status) {
-  const progress = courseProgress(course.id);
-  const updated = {...progress, entries:{...progress.entries, [skill.id]:{status, updatedAt:new Date().toISOString()}}};
-  commit({...state, progress:{...state.progress, [course.id]:updated}});
+function updateStatus(skill, status) {
+  commit({...state, mastery:{...state.mastery, [skill.id]:{status, updatedAt:new Date().toISOString()}}});
   render();
   byId('statut-' + skill.id)?.focus();
   notify('Progression enregistrée.');
 }
 
-function skillCard(course, skill, skillsById) {
-  const current = skillStatus(course.id, skill.id);
+function skillCard(skill, skillsById) {
+  const current = skillStatus(skill.id);
   const card = element('article', undefined, current === 'maitrise' ? 'maitrise' : '');
   card.id = 'competence-' + skill.id;
   card.tabIndex = -1;
@@ -236,7 +299,7 @@ function skillCard(course, skill, skillsById) {
 
   if (skill.prerequisites.length) {
     const links = element('div', undefined, 'barre');
-    const met = skill.prerequisites.every(id => skillStatus(course.id, id) === 'maitrise');
+    const met = skill.prerequisites.every(id => skillStatus(id) === 'maitrise');
     links.append(element('span', met ? 'Prérequis maîtrisés' : 'Prérequis'));
     for (const id of skill.prerequisites) {
       links.append(button(skillsById.get(id).title, () => {
@@ -259,12 +322,12 @@ function skillCard(course, skill, skillsById) {
   }
   select.value = current;
   select.addEventListener('change', () => {
-    try { updateStatus(course, skill, select.value); }
+    try { updateStatus(skill, select.value); }
     catch (error) { select.value = current; notify(error.message, true); }
   });
   label.append(select);
   controls.append(label, button('Modifier', () => openEditor('skill', skill)));
-  card.append(controls);
+  card.append(controls, exerciseList(skill));
   return card;
 }
 
@@ -289,12 +352,13 @@ function render() {
   byId('exporter-progression').disabled = !course;
   if (!course) return;
 
+  byId('reutiliser').disabled = !Object.values(state.library).some(skill => !course.skills.some(item => item.id === skill.id));
   byId('discipline').textContent = course.discipline;
   byId('titre').textContent = course.title;
   byId('description').textContent = course.description;
   byId('description').hidden = !course.description;
   const total = course.skills.length;
-  const mastered = course.skills.filter(skill => skillStatus(course.id, skill.id) === 'maitrise').length;
+  const mastered = course.skills.filter(skill => skillStatus(skill.id) === 'maitrise').length;
   byId('mesure').textContent = total ? mastered + ' / ' + total + ' compétences maîtrisées' : 'Aucune compétence pour le moment.';
   byId('jauge').hidden = !total;
   byId('jauge').max = total || 1;
@@ -314,7 +378,7 @@ function render() {
     const section = element('section', undefined, 'palier');
     section.append(element('h2', level === 0 ? 'Points de départ' : 'Niveau ' + (level + 1)));
     const grid = element('div', undefined, 'grille');
-    for (const skill of groups.get(level)) grid.append(skillCard(course, skill, skillsById));
+    for (const skill of groups.get(level)) grid.append(skillCard(skill, skillsById));
     section.append(grid);
     container.append(section);
   }
@@ -350,11 +414,13 @@ function openEditor(mode, item) {
   byId('nom').focus();
 }
 
-function putCourse(course) {
+function putCourse(course, exercises = state.exercises) {
   validateCourse(course);
   const exists = state.courses.some(item => item.id === course.id);
   const courses = exists ? state.courses.map(item => item.id === course.id ? course : item) : [...state.courses, course];
-  commit({...state, courses, active:course.id});
+  const library = {...state.library};
+  for (const {id, title, description} of course.skills) library[id] = {id, title, description};
+  commit(prepareState({...state, courses, library, exercises, active:course.id}));
 }
 
 byId('formulaire').addEventListener('submit', event => {
@@ -413,16 +479,20 @@ byId('fichier').addEventListener('change', async event => {
     catch { fail('Le fichier ne contient pas de JSON lisible.'); }
 
     if (type === 'course') {
-      const course = validateCourse(data);
+      const {exercises:included, ...content} = data ?? {};
+      const course = validateCourse(content);
+      const exercises = mergeImportedExercises(course, included);
       const existing = state.courses.find(item => item.id === course.id);
       if (existing && !confirm('Remplacer le contenu de « ' + existing.title + ' » par ce fichier ? La progression liée aux identifiants est conservée.')) return;
-      putCourse(course);
+      putCourse(course, exercises);
       render();
       notify(existing ? 'Parcours mis à jour.' : 'Parcours importé.');
       return;
     }
 
-    const incoming = validateProgress(data);
+    const {attempts:included, ...content} = data ?? {};
+    const incoming = validateProgress(content);
+    const attempts = mergeImportedAttempts(included);
     const previous = courseProgress(incoming.courseId);
     const entries = {...previous.entries};
     for (const [id, entry] of Object.entries(incoming.entries)) {
@@ -430,13 +500,142 @@ byId('fichier').addEventListener('change', async event => {
     }
     const course = state.courses.find(item => item.id === incoming.courseId);
     const active = course?.id ?? state.active;
-    commit({...state, active, progress:{...state.progress, [incoming.courseId]:{...previous, entries}}});
+    commit(prepareState({...state, active, attempts, progress:{...state.progress, [incoming.courseId]:{...previous, entries}}}));
     render();
     notify(course ? 'Progression fusionnée avec les données locales.' : 'Progression importée. Importe le parcours correspondant pour l’afficher.');
   } catch (error) {
     notify(error.message, true);
   }
 });
+
+function exerciseList(skill) {
+  const section = element('details', undefined, 'exercices');
+  const exercises = Object.values(state.exercises).filter(exercise => exercise.skillId === skill.id);
+  section.append(element('summary', exercises.length ? 'Exercices (' + exercises.length + ')' : 'Exercices'));
+  for (const exercise of exercises) {
+    const row = element('div', undefined, 'entrainement');
+    const attempts = Object.values(state.attempts).filter(attempt => attempt.exerciseId === exercise.id)
+      .sort((a,b) => b.startedAt.localeCompare(a.startedAt));
+    const ongoing = attempts.find(attempt => !attempt.result);
+    row.append(element('span', exercise.title),
+      button(ongoing ? 'Reprendre' : 'Commencer', () => run(() => {
+        if (ongoing) openAttempt(ongoing);
+        else {
+          const attempt = makeAttempt(exercise);
+          commit({...state, attempts:{...state.attempts, [attempt.id]:attempt}});
+          openAttempt(attempt);
+        }
+      })), button('Modifier l’exercice', () => openExercise(skill, exercise)));
+    section.append(row);
+    if (attempts.some(attempt => attempt.result)) {
+      const history = element('details');
+      history.append(element('summary', 'Tentatives précédentes'));
+      for (const attempt of attempts.filter(item => item.result)) {
+        const date = new Date(attempt.completedAt).toLocaleString('fr-FR');
+        history.append(button(date + (attempt.result === 'reussi' ? ' · Réussi' : ' · À revoir'), () => openAttempt(attempt)));
+      }
+      section.append(history);
+    }
+  }
+  section.append(button('Créer un exercice', () => openExercise(skill)));
+  return section;
+}
+
+function updateVariantVisibility() {
+  byId('champ-variantes').hidden = byId('type-exercice').value !== 'parameterized';
+}
+function openExercise(skill, exercise) {
+  editingExercise = {skill, exercise};
+  byId('nom-exercice').value = exercise?.title ?? '';
+  byId('type-exercice').value = exercise?.kind ?? 'fixed';
+  byId('enonce').value = exercise?.prompt ?? '';
+  byId('corrige').value = exercise?.solution ?? '';
+  byId('variantes').value = exercise?.variants.length ? JSON.stringify(exercise.variants, null, 2) : '';
+  byId('erreur-exercice').hidden = true;
+  updateVariantVisibility();
+  byId('exercice').showModal();
+}
+byId('type-exercice').onchange = updateVariantVisibility;
+byId('fermer-exercice').onclick = () => byId('exercice').close();
+byId('form-exercice').onsubmit = event => {
+  event.preventDefault();
+  const {skill, exercise} = editingExercise;
+  const title = byId('nom-exercice').value.trim();
+  const prompt = byId('enonce').value.trim();
+  const solution = byId('corrige').value.trim();
+  const kind = byId('type-exercice').value;
+  try {
+    if (!title || !prompt || !solution) fail('Renseigne le titre, l’énoncé et le corrigé.');
+    const variants = exerciseVariants(kind, prompt, solution, byId('variantes').value);
+    const id = exercise?.id ?? newId();
+    const updated = {id, skillId:skill.id, title, prompt, solution, kind, variants, version:newId()};
+    commit({...state, exercises:{...state.exercises, [id]:updated}});
+    byId('exercice').close();
+    render();
+    byId('competence-' + skill.id).querySelector('.exercices').open = true;
+    notify('Exercice enregistré.');
+  } catch (error) {
+    byId('erreur-exercice').textContent = error.message;
+    byId('erreur-exercice').hidden = false;
+  }
+};
+
+function openAttempt(attempt) {
+  openedAttempt = attempt.id;
+  byId('titre-tentative').textContent = attempt.title;
+  byId('enonce-tentative').textContent = attempt.prompt;
+  byId('corrige-tentative').textContent = attempt.solution;
+  byId('reponse').value = attempt.answer;
+  byId('reponse-enregistree').textContent = attempt.answer;
+  byId('reponse-enregistree').hidden = !attempt.result || !attempt.answer;
+  byId('champ-reponse').hidden = Boolean(attempt.result);
+  byId('solution-tentative').open = Boolean(attempt.result);
+  for (const id of ['enregistrer-brouillon','reessayer','reussi']) byId(id).hidden = Boolean(attempt.result);
+  byId('erreur-tentative').hidden = true;
+  byId('tentative').showModal();
+}
+
+function saveAttempt(result) {
+  const previous = state.attempts[openedAttempt];
+  if (!previous || previous.result) return;
+  const answer = byId('reponse').value;
+  const updatedAt = new Date().toISOString();
+  const attempt = {...previous, answer, result, completedAt:result ? updatedAt : null};
+  const mastery = {...state.mastery};
+  if (result && (!mastery[attempt.skillId] || mastery[attempt.skillId].status === 'a-faire')) {
+    mastery[attempt.skillId] = {status:'en-cours', updatedAt};
+  }
+  try {
+    commit({...state, mastery, attempts:{...state.attempts, [attempt.id]:attempt}});
+    byId('tentative').close();
+    render();
+    byId('competence-' + attempt.skillId)?.querySelector('.exercices')?.setAttribute('open','');
+    notify(result ? 'Tentative enregistrée.' : 'Réponse enregistrée.');
+  } catch (error) {
+    byId('erreur-tentative').textContent = error.message;
+    byId('erreur-tentative').hidden = false;
+  }
+}
+
+byId('fermer-tentative').onclick = () => byId('tentative').close();
+byId('enregistrer-brouillon').onclick = () => saveAttempt(null);
+byId('form-tentative').onsubmit = event => {
+  event.preventDefault();
+  if (event.submitter) saveAttempt(event.submitter.value);
+};
+
+byId('reutiliser').onclick = () => {
+  const course = activeCourse();
+  const choices = Object.values(state.library).filter(skill => !course.skills.some(item => item.id === skill.id));
+  byId('bibliotheque-liste').replaceChildren(...choices.map(skill => button(skill.title, () => run(() => {
+    putCourse({...course, skills:[...course.skills, {...skill, prerequisites:[]}]});
+    byId('bibliotheque').close();
+    render();
+    byId('competence-' + skill.id).focus();
+  }))));
+  byId('bibliotheque').showModal();
+};
+byId('fermer-bibliotheque').onclick = () => byId('bibliotheque').close();
 
 byId('creer').onclick = () => openEditor('course');
 byId('ajouter').onclick = () => openEditor('skill');
@@ -446,13 +645,19 @@ byId('importer-parcours').onclick = () => chooseFile('course');
 byId('importer-progression').onclick = () => chooseFile('progress');
 byId('exporter-parcours').onclick = () => {
   const course = activeCourse();
-  download(course, 'parcours-' + course.id + '.json');
+  const ids = new Set(course.skills.map(skill => skill.id));
+  const exercises = Object.values(state.exercises).filter(exercise => ids.has(exercise.skillId));
+  download({...course, exercises}, 'parcours-' + course.id + '.json');
 };
 byId('exporter-progression').onclick = () => {
   const course = activeCourse();
-  download(courseProgress(course.id), 'progression-' + course.id + '.json');
+  const ids = new Set(course.skills.map(skill => skill.id));
+  const attempts = Object.values(state.attempts).filter(attempt => ids.has(attempt.skillId));
+  download({...courseProgress(course.id), attempts}, 'progression-' + course.id + '.json');
 };
 render();
 </script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="sync.js"></script>
 </body>
 </html>
