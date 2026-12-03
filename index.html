@@ -1,12 +1,458 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Alexandria</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alexandria — Parcours d’apprentissage</title>
+<style>
+:root{color-scheme:light;--papier:#f6f3eb;--blanc:#fffdf7;--encre:#242820;--secondaire:#4e594d;--vert:#254c3b;--menthe:#e3ecdf;--trait:#d6d9cd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--papier);color:var(--encre);font:16px/1.5 system-ui,sans-serif}
+header{background:#20392f;color:#fffdf7;padding:1.55rem max(1.25rem,calc((100vw - 1200px)/2))}
+header a{color:inherit;text-decoration:none;font:2.1rem Georgia,serif}
+main{width:min(1200px,calc(100% - 2.5rem));margin:2rem auto;display:grid;grid-template-columns:265px minmax(0,1fr);gap:2rem;align-items:start}
+aside,article,.vide{background:var(--blanc);border:1px solid var(--trait);border-radius:16px;padding:1.15rem;min-width:0}
+h1,h2,h3{line-height:1.16;margin:0 0 .65rem}
+h1{font:clamp(2rem,4vw,3.55rem)/1.05 Georgia,serif;overflow-wrap:anywhere}
+h2{font-size:1.12rem}
+h3{font-size:1.07rem;overflow-wrap:anywhere}
+p{margin:.5rem 0 1rem;overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit}
+button,select{min-height:44px}
+button{color:var(--vert);border:1px solid #aebfaf;background:var(--blanc);border-radius:8px;padding:.45rem .8rem;cursor:pointer}
+button:hover{background:#eef1e8}
+.primaire,button[aria-current="true"]{background:var(--vert);border-color:var(--vert);color:white}
+.primaire:hover,button[aria-current="true"]:hover{background:#34624d}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #8a501b;outline-offset:3px}
+.barre{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.liste{display:grid;gap:.45rem;margin:1rem 0}
+.liste button{text-align:left;overflow-wrap:anywhere}
+details{margin-top:1rem}
+summary{cursor:pointer;color:var(--vert);padding:.35rem 0}
+#fichiers .barre{margin-top:.55rem}
+#etat{color:var(--secondaire);width:min(1200px,calc(100% - 2.5rem));margin:0 auto 2rem}
+#etat.erreur,#erreur-formulaire{color:#9e3325}
+#discipline{color:var(--vert);font-weight:650;margin-bottom:.6rem}
+#description,article p,#mesure{white-space:pre-wrap;color:var(--secondaire)}
+progress{width:100%;height:.65rem;display:block;margin:.7rem 0 1.15rem;accent-color:var(--vert)}
+.palier{margin-top:1.65rem}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:.8rem}
+article{scroll-margin:1rem}
+article.maitrise{border-color:#8aa995;background:#f3f8f0}
+article .barre{margin-top:.55rem}
+article label{display:grid;gap:.25rem;font-size:.88rem;color:var(--secondaire)}
+select,input,textarea{width:100%;border:1px solid #aebfaf;background:var(--blanc);color:var(--encre);padding:.45rem .6rem;border-radius:8px}
+dialog{background:var(--blanc);color:var(--encre);border:1px solid var(--trait);border-radius:16px;width:min(540px,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:1.4rem}
+dialog::backdrop{background:#182c24a0}
+form>label{display:grid;gap:.25rem;margin:.75rem 0}
+form textarea{resize:vertical;min-height:5rem}
+fieldset{border:1px solid var(--trait);border-radius:8px;margin:.8rem 0;padding:.6rem}
+fieldset label{display:flex;min-height:44px;align-items:center;gap:.5rem;overflow-wrap:anywhere}
+fieldset input{width:auto;flex:none}
+dialog .barre{justify-content:flex-end}
+[hidden]{display:none!important}
+@media(max-width:720px){main{grid-template-columns:1fr;gap:1.25rem;margin:1.25rem auto;width:calc(100% - 2rem)}header{padding:1rem}aside{padding:1rem}.grille{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
-  <h1>Alexandria</h1>
-  <p>Bienvenue sur la page d’accueil.</p>
+<header><a href="./">Alexandria</a></header>
+<main>
+<aside aria-label="Bibliothèque de parcours">
+<h2>Mes parcours</h2>
+<nav class="liste" id="liste" aria-label="Parcours"></nav>
+<button type="button" class="primaire" id="creer">Nouveau parcours</button>
+<details id="fichiers"><summary>Fichiers et sauvegardes</summary>
+<p>Les modifications sont enregistrées dans ce navigateur. Pour les transférer vers un autre appareil, exporte puis importe les fichiers JSON.</p>
+<div class="barre"><button id="importer-parcours">Importer un parcours</button><button id="importer-progression">Importer une progression</button></div>
+<div class="barre"><button id="exporter-parcours">Exporter le parcours</button><button id="exporter-progression">Exporter la progression</button></div>
+<input type="file" id="fichier" accept=".json,application/json" hidden>
+</details>
+</aside>
+<section id="contenu" aria-label="Parcours sélectionné">
+<div class="vide" id="bienvenue"><h1>Mes apprentissages</h1><p>Crée un parcours pour une discipline ou importe un fichier de parcours. Tu pourras ensuite ajouter des compétences et définir leurs prérequis.</p></div>
+<div id="parcours" hidden>
+<div id="discipline"></div>
+<h1 id="titre"></h1>
+<p id="description" hidden></p>
+<p id="mesure"></p>
+<progress id="jauge" value="0" max="1" aria-label="Compétences maîtrisées"></progress>
+<div class="barre"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
+<div id="competences"></div>
+</div>
+</section>
+</main>
+<p id="etat" role="status" aria-live="polite"></p>
+<dialog id="edition" aria-labelledby="titre-edition">
+<form id="formulaire">
+<h2 id="titre-edition"></h2>
+<label>Titre<input id="nom" maxlength="160" required></label>
+<label id="champ-discipline">Discipline<input id="matiere" maxlength="100" placeholder="Mathématiques, italien, droit…"></label>
+<label id="champ-notes"><span id="libelle-notes"></span><textarea id="notes" maxlength="5000"></textarea></label>
+<fieldset id="champ-prerequis"><legend>Prérequis</legend><div id="choix-prerequis"></div></fieldset>
+<p id="erreur-formulaire" role="alert" hidden></p>
+<div class="barre"><button id="annuler" type="button">Annuler</button><button class="primaire" type="submit">Enregistrer</button></div>
+</form>
+</dialog>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const storageKey = 'alexandria.v1';
+const statuses = {'a-faire':'À découvrir', 'en-cours':'En cours', 'maitrise':'Maîtrisée'};
+const newId = () => globalThis.crypto?.randomUUID?.() ?? ('id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const emptyState = () => ({courses: [], progress: {}, active: null});
+let state = emptyState();
+let storageReadable = true;
+let editing = null;
+let importType = null;
+
+function notify(message, error = false) {
+  const box = byId('etat');
+  box.textContent = message;
+  box.classList.toggle('erreur', error);
+}
+
+function commit(nextState) {
+  if (!storageReadable) throw new Error('Les données enregistrées sont inaccessibles. Recharge la page avant de les modifier.');
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(nextState));
+  } catch {
+    throw new Error('Le navigateur n’a pas pu enregistrer la modification. Tes données précédentes ont été conservées.');
+  }
+  state = nextState;
+}
+
+function fail(message) { throw new Error(message); }
+const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(value) && !Object.hasOwn(Object.prototype, value);
+const requiredText = (value, limit) => typeof value === 'string' && value.trim().length > 0 && value.length <= limit;
+const optionalText = value => typeof value === 'string' && value.length <= 5000;
+
+function levels(skills) {
+  const dependents = new Map(skills.map(skill => [skill.id, []]));
+  const remaining = new Map(skills.map(skill => [skill.id, skill.prerequisites.length]));
+  const depth = new Map(skills.map(skill => [skill.id, 0]));
+  const queue = skills.filter(skill => remaining.get(skill.id) === 0).map(skill => skill.id);
+  for (const skill of skills) {
+    for (const id of skill.prerequisites) {
+      if (!dependents.has(id)) fail('Prérequis introuvable pour « ' + skill.title + ' ».');
+      dependents.get(id).push(skill.id);
+    }
+  }
+  for (let index = 0; index < queue.length; index += 1) {
+    const id = queue[index];
+    for (const dependent of dependents.get(id)) {
+      depth.set(dependent, Math.max(depth.get(dependent), depth.get(id) + 1));
+      remaining.set(dependent, remaining.get(dependent) - 1);
+      if (remaining.get(dependent) === 0) queue.push(dependent);
+    }
+  }
+  if (queue.length !== skills.length) fail('Les prérequis forment une boucle. Une compétence ne peut pas dépendre d’elle-même.');
+  return depth;
+}
+
+function validateCourse(data) {
+  if (!object(data) || data.type !== 'alexandria.parcours' || data.schema !== 1 ||
+      !identifier(data.id) || !requiredText(data.title, 160) || !requiredText(data.discipline, 100) ||
+      !optionalText(data.description) || !Array.isArray(data.skills)) fail('Ce fichier n’est pas un parcours Alexandria valide.');
+  const ids = new Set();
+  for (const skill of data.skills) {
+    if (!object(skill) || !identifier(skill.id) || ids.has(skill.id) || !requiredText(skill.title, 160) ||
+        !optionalText(skill.description) || !Array.isArray(skill.prerequisites) ||
+        !skill.prerequisites.every(identifier) || new Set(skill.prerequisites).size !== skill.prerequisites.length) {
+      fail('Le fichier contient une compétence invalide ou un identifiant répété.');
+    }
+    ids.add(skill.id);
+  }
+  levels(data.skills);
+  return data;
+}
+
+function validateProgress(data) {
+  if (!object(data) || data.type !== 'alexandria.progression' || data.schema !== 1 ||
+      !identifier(data.courseId) || !object(data.entries)) fail('Ce fichier n’est pas une progression Alexandria valide.');
+  for (const [id, entry] of Object.entries(data.entries)) {
+    if (!identifier(id) || !object(entry) || !Object.hasOwn(statuses, entry.status) ||
+        typeof entry.updatedAt !== 'string' || !Number.isFinite(Date.parse(entry.updatedAt))) {
+      fail('Le fichier contient un état de progression invalide.');
+    }
+  }
+  return data;
+}
+
+try {
+  const raw = localStorage.getItem(storageKey);
+  if (raw !== null) {
+    const saved = JSON.parse(raw);
+    if (!object(saved) || !Array.isArray(saved.courses) || !object(saved.progress)) fail('Format de sauvegarde inconnu.');
+    saved.courses.forEach(validateCourse);
+    Object.values(saved.progress).forEach(validateProgress);
+    state = saved;
+  }
+} catch {
+  storageReadable = false;
+  notify('Impossible de lire la sauvegarde locale. Elle n’a pas été modifiée.', true);
+}
+
+function activeCourse() { return state.courses.find(course => course.id === state.active); }
+function courseProgress(id) {
+  return state.progress[id] ?? {type:'alexandria.progression', schema:1, courseId:id, entries:{}};
+}
+function skillStatus(courseId, skillId) { return courseProgress(courseId).entries[skillId]?.status ?? 'a-faire'; }
+
+function element(tag, label, className) {
+  const node = document.createElement(tag);
+  if (label !== undefined) node.textContent = label;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(label, action) {
+  const node = element('button', label);
+  node.type = 'button';
+  node.addEventListener('click', action);
+  return node;
+}
+
+function run(action) {
+  try { action(); } catch (error) { notify(error.message, true); }
+}
+
+function updateStatus(course, skill, status) {
+  const progress = courseProgress(course.id);
+  const updated = {...progress, entries:{...progress.entries, [skill.id]:{status, updatedAt:new Date().toISOString()}}};
+  commit({...state, progress:{...state.progress, [course.id]:updated}});
+  render();
+  byId('statut-' + skill.id)?.focus();
+  notify('Progression enregistrée.');
+}
+
+function skillCard(course, skill, skillsById) {
+  const current = skillStatus(course.id, skill.id);
+  const card = element('article', undefined, current === 'maitrise' ? 'maitrise' : '');
+  card.id = 'competence-' + skill.id;
+  card.tabIndex = -1;
+  card.append(element('h3', skill.title));
+  if (skill.description) card.append(element('p', skill.description));
+
+  if (skill.prerequisites.length) {
+    const links = element('div', undefined, 'barre');
+    const met = skill.prerequisites.every(id => skillStatus(course.id, id) === 'maitrise');
+    links.append(element('span', met ? 'Prérequis maîtrisés' : 'Prérequis'));
+    for (const id of skill.prerequisites) {
+      links.append(button(skillsById.get(id).title, () => {
+        const target = byId('competence-' + id);
+        target.focus();
+        target.scrollIntoView({block:'center'});
+      }));
+    }
+    card.append(links);
+  }
+
+  const controls = element('div', undefined, 'barre');
+  const label = element('label', 'Avancement');
+  const select = element('select');
+  select.id = 'statut-' + skill.id;
+  for (const [value, name] of Object.entries(statuses)) {
+    const option = element('option', name);
+    option.value = value;
+    select.append(option);
+  }
+  select.value = current;
+  select.addEventListener('change', () => {
+    try { updateStatus(course, skill, select.value); }
+    catch (error) { select.value = current; notify(error.message, true); }
+  });
+  label.append(select);
+  controls.append(label, button('Modifier', () => openEditor('skill', skill)));
+  card.append(controls);
+  return card;
+}
+
+function render() {
+  const course = activeCourse();
+  const list = byId('liste');
+  list.replaceChildren();
+  for (const item of state.courses) {
+    const entry = button(item.title, () => run(() => {
+      commit({...state, active:item.id});
+      render();
+      byId('titre').tabIndex = -1;
+      byId('titre').focus();
+    }));
+    if (item.id === state.active) entry.setAttribute('aria-current', 'true');
+    list.append(entry);
+  }
+
+  byId('bienvenue').hidden = Boolean(course);
+  byId('parcours').hidden = !course;
+  byId('exporter-parcours').disabled = !course;
+  byId('exporter-progression').disabled = !course;
+  if (!course) return;
+
+  byId('discipline').textContent = course.discipline;
+  byId('titre').textContent = course.title;
+  byId('description').textContent = course.description;
+  byId('description').hidden = !course.description;
+  const total = course.skills.length;
+  const mastered = course.skills.filter(skill => skillStatus(course.id, skill.id) === 'maitrise').length;
+  byId('mesure').textContent = total ? mastered + ' / ' + total + ' compétences maîtrisées' : 'Aucune compétence pour le moment.';
+  byId('jauge').hidden = !total;
+  byId('jauge').max = total || 1;
+  byId('jauge').value = mastered;
+
+  const container = byId('competences');
+  container.replaceChildren();
+  const depth = levels(course.skills);
+  const skillsById = new Map(course.skills.map(skill => [skill.id, skill]));
+  const groups = new Map();
+  for (const skill of course.skills) {
+    const level = depth.get(skill.id);
+    if (!groups.has(level)) groups.set(level, []);
+    groups.get(level).push(skill);
+  }
+  for (const level of [...groups.keys()].sort((a,b) => a-b)) {
+    const section = element('section', undefined, 'palier');
+    section.append(element('h2', level === 0 ? 'Points de départ' : 'Niveau ' + (level + 1)));
+    const grid = element('div', undefined, 'grille');
+    for (const skill of groups.get(level)) grid.append(skillCard(course, skill, skillsById));
+    section.append(grid);
+    container.append(section);
+  }
+}
+
+function openEditor(mode, item) {
+  editing = {mode, item};
+  const isCourse = mode === 'course';
+  byId('titre-edition').textContent = isCourse
+    ? (item ? 'Modifier le parcours' : 'Nouveau parcours')
+    : (item ? 'Modifier la compétence' : 'Nouvelle compétence');
+  byId('nom').value = item?.title ?? '';
+  byId('matiere').value = isCourse ? (item?.discipline ?? '') : '';
+  byId('matiere').required = isCourse;
+  byId('notes').value = item?.description ?? '';
+  byId('libelle-notes').textContent = isCourse ? 'Description' : 'Objectif, contenu ou exercice';
+  byId('champ-discipline').hidden = !isCourse;
+  byId('erreur-formulaire').hidden = true;
+  const options = byId('choix-prerequis');
+  options.replaceChildren();
+  const choices = isCourse ? [] : activeCourse().skills.filter(skill => skill.id !== item?.id);
+  byId('champ-prerequis').hidden = !choices.length;
+  for (const skill of choices) {
+    const label = element('label');
+    const box = element('input');
+    box.type = 'checkbox';
+    box.value = skill.id;
+    box.checked = item?.prerequisites.includes(skill.id) ?? false;
+    label.append(box, document.createTextNode(skill.title));
+    options.append(label);
+  }
+  byId('edition').showModal();
+  byId('nom').focus();
+}
+
+function putCourse(course) {
+  validateCourse(course);
+  const exists = state.courses.some(item => item.id === course.id);
+  const courses = exists ? state.courses.map(item => item.id === course.id ? course : item) : [...state.courses, course];
+  commit({...state, courses, active:course.id});
+}
+
+byId('formulaire').addEventListener('submit', event => {
+  event.preventDefault();
+  const {mode, item} = editing;
+  const id = item?.id ?? newId();
+  const title = byId('nom').value.trim();
+  const description = byId('notes').value.trim();
+  try {
+    if (mode === 'course') {
+      putCourse({type:'alexandria.parcours', schema:1, id, title, discipline:byId('matiere').value.trim(), description, skills:item?.skills ?? []});
+    } else {
+      const course = activeCourse();
+      const prerequisites = [...byId('choix-prerequis').querySelectorAll('input:checked')].map(box => box.value);
+      const skill = {id, title, description, prerequisites};
+      const skills = item ? course.skills.map(previous => previous.id === id ? skill : previous) : [...course.skills, skill];
+      putCourse({...course, skills});
+    }
+    byId('edition').close();
+    render();
+    const target = mode === 'course' ? byId('titre') : byId('competence-' + id);
+    target.tabIndex = -1;
+    target.focus();
+    notify('Modifications enregistrées.');
+  } catch (error) {
+    byId('erreur-formulaire').textContent = error.message;
+    byId('erreur-formulaire').hidden = false;
+  }
+});
+
+function download(data, name) {
+  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = element('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function chooseFile(type) {
+  importType = type;
+  byId('fichier').value = '';
+  byId('fichier').click();
+}
+
+byId('fichier').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  const type = importType;
+  if (!file) return;
+  try {
+    let data;
+    try { data = JSON.parse(await file.text()); }
+    catch { fail('Le fichier ne contient pas de JSON lisible.'); }
+
+    if (type === 'course') {
+      const course = validateCourse(data);
+      const existing = state.courses.find(item => item.id === course.id);
+      if (existing && !confirm('Remplacer le contenu de « ' + existing.title + ' » par ce fichier ? La progression liée aux identifiants est conservée.')) return;
+      putCourse(course);
+      render();
+      notify(existing ? 'Parcours mis à jour.' : 'Parcours importé.');
+      return;
+    }
+
+    const incoming = validateProgress(data);
+    const previous = courseProgress(incoming.courseId);
+    const entries = {...previous.entries};
+    for (const [id, entry] of Object.entries(incoming.entries)) {
+      if (!entries[id] || Date.parse(entry.updatedAt) > Date.parse(entries[id].updatedAt)) entries[id] = entry;
+    }
+    const course = state.courses.find(item => item.id === incoming.courseId);
+    const active = course?.id ?? state.active;
+    commit({...state, active, progress:{...state.progress, [incoming.courseId]:{...previous, entries}}});
+    render();
+    notify(course ? 'Progression fusionnée avec les données locales.' : 'Progression importée. Importe le parcours correspondant pour l’afficher.');
+  } catch (error) {
+    notify(error.message, true);
+  }
+});
+
+byId('creer').onclick = () => openEditor('course');
+byId('ajouter').onclick = () => openEditor('skill');
+byId('modifier-parcours').onclick = () => openEditor('course', activeCourse());
+byId('annuler').onclick = () => byId('edition').close();
+byId('importer-parcours').onclick = () => chooseFile('course');
+byId('importer-progression').onclick = () => chooseFile('progress');
+byId('exporter-parcours').onclick = () => {
+  const course = activeCourse();
+  download(course, 'parcours-' + course.id + '.json');
+};
+byId('exporter-progression').onclick = () => {
+  const course = activeCourse();
+  download(courseProgress(course.id), 'progression-' + course.id + '.json');
+};
+render();
+</script>
 </body>
 </html>
