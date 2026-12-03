@@ -54,6 +54,10 @@ function createCompetencyMap(root, {openSkill, getStatus, statusLabels}) {
   const stage = root.querySelector('.carte-noeuds');
   const canvas = root.querySelector('canvas');
   const ctx = canvas.getContext('2d');
+  const palette = getComputedStyle(root);
+  const edge = palette.getPropertyValue('--edge').trim() || '#6d588d';
+  const edgeActive = palette.getPropertyValue('--edge-active').trim() || '#5a308c';
+  const edgeMuted = palette.getPropertyValue('--edge-muted').trim() || '#a291b7';
   const indicator = root.querySelector('output');
   const zoomIn = root.querySelector('[data-zoom="in"]');
   const zoomOut = root.querySelector('[data-zoom="out"]');
@@ -151,7 +155,7 @@ function createCompetencyMap(root, {openSkill, getStatus, statusLabels}) {
     for (const {x1,y1,x2,y2,isRelated} of edges) {
       const xMid = (x1 + x2) / 2;
       const yMid = (y1 + y2) / 2;
-      const stroke = isRelated ? '#12624a' : (focus ? '#9aaca0' : '#607a6a');
+      const stroke = isRelated ? edgeActive : (focus ? edgeMuted : edge);
       ctx.strokeStyle = ctx.fillStyle = stroke;
       ctx.lineWidth = (isRelated ? 2.8 : 1.5) / zoom;
       ctx.beginPath();
