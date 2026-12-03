@@ -5,75 +5,371 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alexandria — Parcours d’apprentissage</title>
 <style>
-:root{color-scheme:light;--papier:#f6f3eb;--blanc:#fffdf7;--encre:#242820;--secondaire:#4e594d;--vert:#254c3b;--menthe:#e3ecdf;--trait:#d6d9cd}
-*{box-sizing:border-box}
-body{margin:0;background:var(--papier);color:var(--encre);font:16px/1.5 system-ui,sans-serif}
-header{background:#20392f;color:#fffdf7;padding:1.55rem max(1.25rem,calc((100vw - 1200px)/2))}
-header a{color:inherit;text-decoration:none;font:2.1rem Georgia,serif}
-main{width:min(1200px,calc(100% - 2.5rem));margin:2rem auto;display:grid;grid-template-columns:265px minmax(0,1fr);gap:2rem;align-items:start}
-aside,article,.vide{background:var(--blanc);border:1px solid var(--trait);border-radius:16px;padding:1.15rem;min-width:0}
-h1,h2,h3{line-height:1.16;margin:0 0 .65rem}
-h1{font:clamp(2rem,4vw,3.55rem)/1.05 Georgia,serif;overflow-wrap:anywhere}
-h2{font-size:1.12rem}
-h3{font-size:1.07rem;overflow-wrap:anywhere}
-p{margin:.5rem 0 1rem;overflow-wrap:anywhere}
-button,select,input,textarea{font:inherit}
-button,select{min-height:44px}
-button{color:var(--vert);border:1px solid #aebfaf;background:var(--blanc);border-radius:8px;padding:.45rem .8rem;cursor:pointer}
-button:hover{background:#eef1e8}
-.primaire,button[aria-current="true"]{background:var(--vert);border-color:var(--vert);color:white}
-.primaire:hover,button[aria-current="true"]:hover{background:#34624d}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #8a501b;outline-offset:3px}
-.barre{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
-.liste{display:grid;gap:.45rem;margin:1rem 0}
-.liste button{text-align:left;overflow-wrap:anywhere}
-details{margin-top:1rem}
-summary{cursor:pointer;color:var(--vert);padding:.35rem 0}
-#fichiers .barre{margin-top:.55rem}
-#etat{color:var(--secondaire);width:min(1200px,calc(100% - 2.5rem));margin:0 auto 2rem}
-#etat.erreur,#erreur-formulaire{color:#9e3325}
-#discipline{color:var(--vert);font-weight:650;margin-bottom:.6rem}
-#description,article p,#mesure{white-space:pre-wrap;color:var(--secondaire)}
-progress{width:100%;height:.65rem;display:block;margin:.7rem 0 1.15rem;accent-color:var(--vert)}
-.palier{margin-top:1.65rem}
-.vues-parcours{margin:0 0 1.15rem}
-.vues-parcours [aria-pressed="true"]{background:var(--vert);border-color:var(--vert);color:white}
-.file-exercices{display:grid;gap:.45rem}
-.ligne-exercice{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.65rem .85rem;border:1px solid var(--trait);border-radius:8px;background:var(--blanc)}
-.ligne-exercice div{flex:1 1 11rem;min-width:0;overflow-wrap:anywhere}
-.ligne-exercice small{color:var(--secondaire);display:block}
-.ligne-exercice button{flex:none}
-.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:.8rem}
-article{scroll-margin:1rem}
-#compte{margin:0 0 1.15rem;border-bottom:1px solid var(--trait);padding-bottom:1rem}
-#connexion{display:grid;gap:.45rem}
-#connexion label,#form-exercice label,#form-tentative label{display:grid;gap:.25rem}
-#compte p{font-size:.9rem;margin:.5rem 0}
-#statut-sync.erreur{color:#9e3325}
-.exercices{border-top:1px solid var(--trait);margin-top:.75rem;padding-top:.45rem}
-.entrainement{display:flex;align-items:center;justify-content:space-between;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
-#enonce-tentative,#corrige-tentative,#reponse-enregistree{white-space:pre-wrap}
-#erreur-exercice,#erreur-tentative{color:#9e3325}
-article.maitrise{border-color:#8aa995;background:#f3f8f0}
-article .barre{margin-top:.55rem}
-article label{display:grid;gap:.25rem;font-size:.88rem;color:var(--secondaire)}
-select,input,textarea{width:100%;border:1px solid #aebfaf;background:var(--blanc);color:var(--encre);padding:.45rem .6rem;border-radius:8px}
-dialog{background:var(--blanc);color:var(--encre);border:1px solid var(--trait);border-radius:16px;width:min(540px,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:1.4rem}
-dialog::backdrop{background:#182c24a0}
-form>label{display:grid;gap:.25rem;margin:.75rem 0}
-form textarea{resize:vertical;min-height:5rem}
-fieldset{border:1px solid var(--trait);border-radius:8px;margin:.8rem 0;padding:.6rem}
-fieldset label{display:flex;min-height:44px;align-items:center;gap:.5rem;overflow-wrap:anywhere}
-fieldset input{width:auto;flex:none}
-dialog .barre{justify-content:flex-end}
-[hidden]{display:none!important}
-@media(max-width:720px){main{grid-template-columns:1fr;gap:1.25rem;margin:1.25rem auto;width:calc(100% - 2rem)}header{padding:1rem}aside{padding:1rem}.grille{grid-template-columns:1fr}}
+:root {
+  color-scheme: light;
+  --canvas: #f3f5ef;
+  --surface: #fffefa;
+  --ink: #1b2c25;
+  --muted: #4d6056;
+  --forest: #174536;
+  --forest-deep: #102f26;
+  --green-soft: #e7f0e5;
+  --ochre: #f2dfae;
+  --line: #d3ded5;
+  --control-line: #9bab9f;
+  --danger: #942e26;
+  --shadow: 0 1px 2px #1a3b2710, 0 12px 30px #1a3b2708;
+  --display: Georgia, 'Times New Roman', serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.site-header {
+  background: var(--forest-deep);
+  border-bottom: 1px solid #264a3c;
+  color: #fffdf6;
+}
+
+.site-header .header-content {
+  width: min(1280px, calc(100% - 3.5rem));
+  margin: auto;
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .75rem;
+  color: inherit;
+  text-decoration: none;
+  font: 2rem/1 var(--display);
+}
+
+.brand-mark {
+  width: 39px;
+  height: 39px;
+  display: inline-grid;
+  grid-template-columns: repeat(2, 9px);
+  place-content: center;
+  border: 1px solid #749084;
+  border-radius: 11px;
+  background: #254c3e;
+}
+
+.brand-mark::before,
+.brand-mark::after {
+  content: '';
+  height: 14px;
+  border: 1.5px solid #f4e3b5;
+}
+.brand-mark::before { border-radius: 4px 1px 1px 4px; transform: skewY(10deg); }
+.brand-mark::after { border-left: 0; border-radius: 1px 4px 4px 1px; transform: skewY(-10deg); }
+
+main {
+  width: min(1280px, calc(100% - 3.5rem));
+  margin: 2rem auto 1rem;
+  display: grid;
+  grid-template-columns: minmax(225px, 268px) minmax(0, 1fr);
+  gap: clamp(1.4rem, 3vw, 2.6rem);
+  align-items: start;
+}
+
+aside, article, .vide, .ligne-exercice {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+aside { border-radius: 20px; padding: 1.15rem; }
+aside h2 { margin: 0; font: 1.45rem/1.17 var(--display); }
+
+h1, h2, h3 { line-height: 1.16; margin: 0 0 .65rem; overflow-wrap: anywhere; }
+h1 { font: clamp(2.4rem, 5vw, 4.35rem)/1.01 var(--display); letter-spacing: -.042em; }
+h2 { font-size: 1.18rem; }
+h3 { font-size: 1.13rem; }
+p { margin: .5rem 0 1rem; overflow-wrap: anywhere; }
+
+button, select, input, textarea { font: inherit; }
+button, select, input:not([type="checkbox"]) { min-height: 44px; }
+button {
+  color: var(--forest-deep);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  padding: .5rem .85rem;
+  text-align: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+button:hover { background: var(--green-soft); }
+button:disabled { opacity: .53; cursor: default; }
+.primaire {
+  color: white;
+  background: var(--forest);
+  border-color: var(--forest);
+  font-weight: 650;
+}
+.primaire:hover { background: var(--forest-deep); }
+:where(button, select, input, textarea, a, summary):focus-visible {
+  outline: 3px solid #9a5d19;
+  outline-offset: 3px;
+}
+.brand:focus-visible { outline-color: var(--ochre); }
+
+.barre { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.liste { display: grid; gap: .45rem; margin: .85rem 0; }
+.liste button { text-align: left; }
+#liste:empty { display: none; }
+#liste button {
+  position: relative;
+  padding-left: 1.65rem;
+  border-color: transparent;
+  background: #f2f5ef;
+}
+#liste button::before {
+  content: '';
+  position: absolute;
+  left: .72rem;
+  top: calc(50% - .22rem);
+  width: .43rem;
+  height: .43rem;
+  border: 1px solid #657b6a;
+  border-radius: 50%;
+}
+#liste button[aria-current="true"] {
+  color: var(--forest-deep);
+  background: var(--green-soft);
+  border-color: #9eb6a1;
+  font-weight: 650;
+}
+#liste button[aria-current="true"]::before { background: var(--forest); border-color: var(--forest); }
+#creer { width: 100%; margin-top: .75rem; }
+#liste:not(:empty) + #creer { margin-top: 0; }
+
+details { margin-top: .75rem; }
+summary { cursor: pointer; color: var(--forest); font-weight: 620; padding: .5rem 0; overflow-wrap: anywhere; }
+.sidebar-outils { margin-top: .95rem; padding-top: .25rem; border-top: 1px solid var(--line); }
+.sidebar-outils details { margin: 0; }
+.sidebar-outils summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  font-size: .88rem;
+  list-style: none;
+}
+.sidebar-outils summary::-webkit-details-marker { display: none; }
+.sidebar-outils summary::after {
+  content: '';
+  flex: 0 0 auto;
+  width: .43rem;
+  height: .43rem;
+  border-bottom: 1.6px solid currentColor;
+  border-right: 1.6px solid currentColor;
+  transform: rotate(45deg);
+}
+.sidebar-outils details[open] summary::after { transform: rotate(225deg); }
+.sidebar-outils p { color: var(--muted); font-size: .88rem; margin: .15rem 0 .75rem; }
+#compte[open], #fichiers[open] { padding-bottom: .65rem; }
+#connexion { display: grid; gap: .5rem; }
+#fichiers .barre { margin-top: .55rem; }
+#fichiers button, #session button { font-size: .88rem; }
+
+.vide { padding: clamp(1.3rem, 4vw, 3rem); border-radius: 22px; }
+.vide p { color: var(--muted); margin-bottom: 0; max-width: 53ch; }
+
+.entete-parcours {
+  padding: clamp(1.4rem, 4vw, 2.7rem);
+  border: 1px solid #2d594a;
+  border-radius: 24px;
+  color: #fffdf6;
+  background:
+    repeating-radial-gradient(circle at 100% -40%, #ffffff12 0 1px, transparent 1px 42px),
+    linear-gradient(110deg, #173b2e, #245443);
+  box-shadow: var(--shadow);
+}
+#discipline { color: #f4e1ae; font-size: .9rem; font-weight: 700; margin-bottom: .55rem; overflow-wrap: anywhere; }
+#titre { margin-bottom: 0; }
+#description {
+  max-width: 64ch;
+  margin: .75rem 0 0;
+  color: #e3eee6;
+  white-space: pre-wrap;
+}
+.etat-parcours { width: min(100%, 430px); margin-top: 1.25rem; }
+#mesure { margin: 0; color: #edf4ed; font-size: .9rem; }
+progress {
+  display: block;
+  width: 100%;
+  height: .5rem;
+  margin-top: .48rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #527367;
+  color: var(--ochre);
+  accent-color: var(--ochre);
+}
+progress::-webkit-progress-bar { background: #527367; border-radius: 999px; }
+progress::-webkit-progress-value { background: var(--ochre); border-radius: 999px; }
+progress::-moz-progress-bar { background: var(--ochre); border-radius: 999px; }
+
+.vues-parcours {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .25rem;
+  max-width: 100%;
+  padding: .25rem;
+  margin: 1.2rem 0 .95rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #e9eee7;
+}
+.vues-parcours button { border-color: transparent; background: transparent; padding-inline: 1.1rem; }
+.vues-parcours button:hover { background: #dfeae0; }
+.vues-parcours [aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: 0 1px 3px #1c3e2418;
+  font-weight: 700;
+}
+.actions-parcours { margin-bottom: .9rem; }
+
+.palier { margin-top: 1.5rem; }
+#panneau-travail .palier:first-child { margin-top: 0; }
+.palier h2 {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font: 1.48rem/1.17 var(--display);
+  margin-bottom: .85rem;
+}
+.palier h2::after { content: ''; height: 1px; background: var(--line); flex: 1; }
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: .85rem;
+}
+article {
+  border-radius: 16px;
+  border-top: 3px solid #aebfb2;
+  padding: 1rem;
+  scroll-margin: 1rem;
+}
+article[data-avancement="en-cours"] { border-top-color: #bc853c; }
+article.maitrise { border-top-color: #478269; background: #f6faf3; }
+article p { color: var(--muted); white-space: pre-wrap; }
+article .barre { margin-top: .65rem; }
+article .barre:has(> label) { align-items: flex-end; }
+article label { display: grid; gap: .3rem; max-width: 100%; font-size: .88rem; color: var(--muted); }
+article select { color: var(--ink); }
+.exercices { border-top: 1px solid var(--line); margin-top: .75rem; padding-top: .25rem; }
+.exercices summary { min-height: 44px; }
+.entrainement, .ligne-exercice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  flex-wrap: wrap;
+  margin: .35rem 0;
+}
+.file-exercices { display: grid; gap: .55rem; }
+.ligne-exercice { margin: 0; padding: .65rem .85rem; border-radius: 12px; }
+.ligne-exercice div { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.ligne-exercice small { display: block; color: var(--muted); }
+.ligne-exercice button { flex: none; }
+
+select, input:not([type="checkbox"]), textarea {
+  width: 100%;
+  border: 1px solid var(--control-line);
+  background: var(--surface);
+  color: var(--ink);
+  padding: .5rem .65rem;
+  border-radius: 9px;
+}
+dialog {
+  width: min(550px, calc(100% - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.8rem);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 24px 80px #102f2640;
+}
+dialog h2 { font: 1.8rem/1.12 var(--display); }
+dialog::backdrop { background: #102f26a8; }
+dialog .barre { justify-content: flex-end; }
+form label { display: grid; gap: .3rem; }
+form > label { margin: .75rem 0; }
+form textarea { resize: vertical; min-height: 5rem; }
+fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 9px; margin: .8rem 0; padding: .6rem; }
+fieldset label { display: flex; min-height: 44px; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+fieldset input { accent-color: var(--forest); flex: none; }
+#enonce-tentative, #corrige-tentative, #reponse-enregistree { white-space: pre-wrap; }
+#solution-tentative { padding: .3rem .7rem; margin-bottom: .8rem; background: var(--green-soft); border-radius: 9px; }
+#etat {
+  color: var(--muted);
+  width: min(1280px, calc(100% - 3.5rem));
+  margin: 0 auto 1.5rem;
+}
+#etat.erreur, #erreur-formulaire, #erreur-exercice, #erreur-tentative, #statut-sync.erreur { color: var(--danger); }
+
+@media (max-width: 760px) {
+  .site-header .header-content, main, #etat { width: calc(100% - 1.5rem); }
+  .site-header .header-content { min-height: 63px; }
+  .brand { font-size: 1.75rem; }
+  .brand-mark { width: 35px; height: 35px; }
+  main { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
+  aside { padding: .8rem; border-radius: 16px; }
+  #liste {
+    display: flex;
+    overflow-x: auto;
+    margin: .45rem -.25rem;
+    padding: .25rem;
+  }
+  #liste:empty { display: none; }
+  #liste button { flex: 0 0 auto; max-width: 100%; }
+  #creer { width: auto; }
+  .sidebar-outils { display: flex; flex-wrap: wrap; gap: 0 .75rem; margin-top: .7rem; }
+  .sidebar-outils details { min-width: 0; flex: 1 1 0; }
+  .sidebar-outils details[open] { flex-basis: 100%; }
+  .sidebar-outils summary { font-size: .79rem; }
+  input:not([type="checkbox"]), select, textarea { font-size: 16px; }
+  .entete-parcours { border-radius: 18px; }
+  .vues-parcours { display: grid; }
+  .actions-parcours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions-parcours .primaire { grid-column: 1 / -1; }
+  .grille { grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr)); }
+  dialog .barre button { flex: 1 1 auto; }
+}
 </style>
 </head>
 <body>
-<header><a href="./">Alexandria</a></header>
+<header class="site-header">
+<div class="header-content"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Alexandria</a></div>
+</header>
 <main>
 <aside aria-label="Bibliothèque de parcours">
+<h2>Mes parcours</h2>
+<nav class="liste" id="liste" aria-label="Parcours"></nav>
+<button type="button" class="primaire" id="creer">Nouveau parcours</button>
+<div class="sidebar-outils">
 <details id="compte"><summary>Compte et synchronisation</summary>
 <p id="statut-sync" role="status">Mode local</p>
 <form id="connexion">
@@ -87,31 +383,33 @@ dialog .barre{justify-content:flex-end}
 <button id="deconnexion" type="button">Se déconnecter</button>
 </div>
 </details>
-<h2>Mes parcours</h2>
-<nav class="liste" id="liste" aria-label="Parcours"></nav>
-<button type="button" class="primaire" id="creer">Nouveau parcours</button>
 <details id="fichiers"><summary>Fichiers et sauvegardes</summary>
 <p>Les modifications sont enregistrées dans ce navigateur. Pour les transférer vers un autre appareil, exporte puis importe les fichiers JSON.</p>
 <div class="barre"><button id="importer-parcours">Importer un parcours</button><button id="importer-progression">Importer une progression</button></div>
 <div class="barre"><button id="exporter-parcours">Exporter le parcours</button><button id="exporter-progression">Exporter la progression</button></div>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 </details>
+</div>
 </aside>
 <section id="contenu" aria-label="Parcours sélectionné">
 <div class="vide" id="bienvenue"><h1>Mes apprentissages</h1><p>Crée un parcours pour une discipline ou importe un fichier de parcours. Tu pourras ensuite ajouter des compétences et définir leurs prérequis.</p></div>
 <div id="parcours" hidden>
+<div class="entete-parcours">
 <div id="discipline"></div>
 <h1 id="titre"></h1>
 <p id="description" hidden></p>
+<div class="etat-parcours">
 <p id="mesure"></p>
 <progress id="jauge" value="0" max="1" aria-label="Compétences maîtrisées"></progress>
+</div>
+</div>
 <div class="barre vues-parcours" role="group" aria-label="Vue du parcours">
 <button type="button" id="vue-parcours" aria-controls="panneau-parcours" aria-pressed="true">Parcours</button>
 <button type="button" id="vue-travail" aria-controls="panneau-travail" aria-pressed="false">À travailler</button>
 </div>
 <section id="panneau-travail" aria-label="Exercices à travailler" hidden></section>
 <div id="panneau-parcours">
-<div class="barre"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="reutiliser">Réutiliser une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
+<div class="barre actions-parcours"><button id="ajouter" class="primaire">Ajouter une compétence</button><button id="reutiliser">Réutiliser une compétence</button><button id="modifier-parcours">Modifier le parcours</button></div>
 <div id="competences"></div>
 </div>
 </div>
@@ -308,6 +606,7 @@ function skillCard(skill, skillsById) {
   const current = skillStatus(skill.id);
   const card = element('article', undefined, current === 'maitrise' ? 'maitrise' : '');
   card.id = 'competence-' + skill.id;
+  card.setAttribute('data-avancement', current);
   card.tabIndex = -1;
   card.append(element('h3', skill.title));
   if (skill.description) card.append(element('p', skill.description));
