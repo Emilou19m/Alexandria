@@ -180,5 +180,6 @@ function skillRecord({id, title, description, lesson}, previous) {
 function validLesson(lesson) {
   return lesson === undefined || (object(lesson) &&
     ['notion', 'definition', 'theoreme'].includes(lesson.kind) &&
-    [lesson.examples, lesson.counterexamples, lesson.proof].every(optionalText));
+    [lesson.examples, lesson.counterexamples, lesson.proof].every(optionalText) &&
+    (lesson.diagram === undefined || lesson.diagram === 'losange'));
 }
