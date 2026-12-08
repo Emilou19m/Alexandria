@@ -363,6 +363,10 @@ progress::-moz-progress-bar { background: var(--peach); border-radius: 999px; }
 }
 .noeud-competence[data-avancement="en-cours"] .noeud-statut::before,
 .noeud-competence[data-avancement="maitrise"] .noeud-statut::before { background: currentColor; }
+.fiche-partie p { margin: .25rem 0 .75rem; }
+.fiche-partie summary { min-height: 44px; }
+#fiche-sections label { margin: .75rem 0; }
+.aide-fiche { color: var(--muted); font-size: .88rem; }
 #detail-competence article { box-shadow: none; margin-bottom: .85rem; }
 #detail-competence article h3 { font: 1.55rem/1.16 var(--display); }
 @media (max-width: 760px) {
@@ -561,7 +565,16 @@ fieldset input { accent-color: var(--accent); flex: none; }
 <h2 id="titre-edition"></h2>
 <label>Titre<input id="nom" maxlength="160" required></label>
 <label id="champ-discipline">Discipline<input id="matiere" maxlength="100" placeholder="Mathématiques, italien, droit…"></label>
+<div id="fiche-type" hidden>
+<label>Type de compétence<select id="type-competence"><option value="notion">Notion ou savoir-faire</option><option value="definition">Définition</option><option value="theoreme">Théorème</option></select></label>
+<p class="aide-fiche">Consacre cette fiche à une seule définition, un seul théorème ou un seul savoir-faire.</p>
+</div>
 <label id="champ-notes"><span id="libelle-notes"></span><textarea id="notes" maxlength="5000"></textarea></label>
+<div id="fiche-sections" hidden>
+<label id="champ-demonstration" hidden>Démonstration<textarea id="demonstration" maxlength="5000"></textarea></label>
+<label>Exemples<textarea id="exemples" maxlength="5000"></textarea></label>
+<label>Contre-exemples<textarea id="contre-exemples" maxlength="5000"></textarea></label>
+</div>
 <fieldset id="champ-prerequis"><legend>Prérequis</legend><div id="choix-prerequis"></div></fieldset>
 <p id="erreur-formulaire" role="alert" hidden></p>
 <div class="barre"><button id="annuler" type="button">Annuler</button><button class="primaire" type="submit">Enregistrer</button></div>
@@ -604,7 +617,7 @@ fieldset input { accent-color: var(--accent); flex: none; }
 <div id="detail-contenu"></div>
 <button type="button" id="fermer-detail">Fermer</button>
 </dialog>
-<script src="model.js"></script>
+<script src="model.js?v=2"></script>
 <script src="map.js?v=2"></script>
 <script>
 'use strict';
@@ -677,7 +690,7 @@ function validateCourse(data) {
   const ids = new Set();
   for (const skill of data.skills) {
     if (!object(skill) || !identifier(skill.id) || ids.has(skill.id) || !requiredText(skill.title, 160) ||
-        !optionalText(skill.description) || !Array.isArray(skill.prerequisites) ||
+        !optionalText(skill.description) || !validLesson(skill.lesson) || !Array.isArray(skill.prerequisites) ||
         !skill.prerequisites.every(identifier) || new Set(skill.prerequisites).size !== skill.prerequisites.length) {
       fail('Le fichier contient une compétence invalide ou un identifiant répété.');
     }
@@ -756,7 +769,22 @@ function skillCard(skill, skillsById, inDialog = false) {
   card.setAttribute('data-avancement', current);
   card.tabIndex = -1;
   card.append(element('h3', skill.title));
-  if (skill.description) card.append(element('p', skill.description));
+  const lesson = skill.lesson;
+  if (lesson?.kind === 'definition' || lesson?.kind === 'theoreme') {
+    card.append(element('small', lesson.kind === 'definition' ? 'Définition' : 'Théorème'));
+  }
+  for (const [label, content] of [
+    ['Cours', skill.description],
+    ['Démonstration', lesson?.kind === 'theoreme' ? lesson.proof : ''],
+    ['Exemples', lesson?.examples],
+    ['Contre-exemples', lesson?.counterexamples],
+  ]) {
+    if (!content) continue;
+    const section = element('details', undefined, 'fiche-partie');
+    section.open = label === 'Cours';
+    section.append(element('summary', label), element('p', content));
+    card.append(section);
+  }
 
   if (skill.prerequisites.length) {
     const links = element('div', undefined, 'barre');
@@ -901,6 +929,10 @@ function render() {
   }
 }
 
+byId('type-competence').onchange = () => {
+  byId('champ-demonstration').hidden = byId('type-competence').value !== 'theoreme';
+};
+
 function openEditor(mode, item) {
   editing = {mode, item};
   const isCourse = mode === 'course';
@@ -911,7 +943,15 @@ function openEditor(mode, item) {
   byId('matiere').value = isCourse ? (item?.discipline ?? '') : '';
   byId('matiere').required = isCourse;
   byId('notes').value = item?.description ?? '';
-  byId('libelle-notes').textContent = isCourse ? 'Description' : 'Objectif, contenu ou exercice';
+  byId('libelle-notes').textContent = isCourse ? 'Description' : 'Cours et énoncé';
+  byId('fiche-type').hidden = isCourse;
+  byId('fiche-sections').hidden = isCourse;
+  const lesson = isCourse ? null : item?.lesson;
+  byId('type-competence').value = lesson?.kind ?? 'notion';
+  byId('demonstration').value = lesson?.proof ?? '';
+  byId('exemples').value = lesson?.examples ?? '';
+  byId('contre-exemples').value = lesson?.counterexamples ?? '';
+  byId('type-competence').onchange();
   byId('champ-discipline').hidden = !isCourse;
   byId('erreur-formulaire').hidden = true;
   const options = byId('choix-prerequis');
@@ -936,7 +976,9 @@ function putCourse(course, exercises = state.exercises) {
   const exists = state.courses.some(item => item.id === course.id);
   const courses = exists ? state.courses.map(item => item.id === course.id ? course : item) : [...state.courses, course];
   const library = {...state.library};
-  for (const {id, title, description} of course.skills) library[id] = {id, title, description};
+  for (const skill of course.skills) {
+    library[skill.id] = skillRecord(skill, library[skill.id]);
+  }
   commit(prepareState({...state, courses, library, exercises, active:course.id}));
 }
 
@@ -952,7 +994,13 @@ byId('formulaire').addEventListener('submit', event => {
     } else {
       const course = activeCourse();
       const prerequisites = [...byId('choix-prerequis').querySelectorAll('input:checked')].map(box => box.value);
-      const skill = {id, title, description, prerequisites};
+      const lesson = {
+        kind:byId('type-competence').value,
+        examples:byId('exemples').value.trim(),
+        counterexamples:byId('contre-exemples').value.trim(),
+        proof:byId('demonstration').value.trim(),
+      };
+      const skill = {id, title, description, prerequisites, lesson};
       const skills = item ? course.skills.map(previous => previous.id === id ? skill : previous) : [...course.skills, skill];
       putCourse({...course, skills});
     }
