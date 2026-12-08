@@ -6,7 +6,7 @@ function prepareState(saved) {
   const progress = {...saved.progress};
   for (const course of saved.courses) {
     for (const skill of course.skills) {
-      library[skill.id] ??= {id:skill.id, title:skill.title, description:skill.description};
+      library[skill.id] ??= skillRecord(skill);
       const previous = progress[course.id]?.entries[skill.id];
       if (previous && (!mastery[skill.id] || Date.parse(previous.updatedAt) > Date.parse(mastery[skill.id].updatedAt))) {
         mastery[skill.id] = previous;
@@ -170,4 +170,15 @@ function studyQueue(course, workspace) {
     }
   }
   return groups;
+}
+
+function skillRecord({id, title, description, lesson}, previous) {
+  const content = lesson ?? previous?.lesson;
+  return content ? {id, title, description, lesson:content} : {id, title, description};
+}
+
+function validLesson(lesson) {
+  return lesson === undefined || (object(lesson) &&
+    ['notion', 'definition', 'theoreme'].includes(lesson.kind) &&
+    [lesson.examples, lesson.counterexamples, lesson.proof].every(optionalText));
 }
