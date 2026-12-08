@@ -60,6 +60,10 @@ body {
   align-items: center;
 }
 
+.navigation-principale { margin-left: auto; }
+.navigation-principale button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+#parcours-catalogue { margin-top: 1rem; }
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -459,7 +463,7 @@ fieldset input { accent-color: var(--accent); flex: none; }
 @media (max-width: 760px) {
   .site-header .header-content, main, #etat { width: calc(100% - 1.5rem); }
   .site-header .header-content { min-height: 63px; }
-  .brand { font-size: 1.75rem; }
+  .brand { font-size: clamp(1.3rem, 6.6vw, 1.75rem); gap: .45rem; }
   .brand-mark { width: 35px; height: 35px; }
   main { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
   aside { padding: .8rem; border-radius: 16px; }
@@ -488,7 +492,10 @@ fieldset input { accent-color: var(--accent); flex: none; }
 </head>
 <body>
 <header class="site-header">
-<div class="header-content"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Alexandria</a></div>
+<div class="header-content"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Alexandria</a>
+<nav class="barre navigation-principale" aria-label="Navigation principale">
+<button type="button" id="ouvrir-catalogue" aria-pressed="false" aria-controls="catalogue-parcours">Catalogue</button>
+</nav></div>
 </header>
 <main>
 <aside aria-label="Bibliothèque de parcours">
@@ -517,8 +524,12 @@ fieldset input { accent-color: var(--accent); flex: none; }
 </details>
 </div>
 </aside>
-<section id="contenu" aria-label="Parcours sélectionné">
+<section id="contenu" aria-label="Parcours">
 <div class="vide" id="bienvenue"><h1>Mes apprentissages</h1><p>Crée un parcours pour une discipline ou importe un fichier de parcours. Tu pourras ensuite ajouter des compétences et définir leurs prérequis.</p></div>
+<section id="catalogue-parcours" aria-labelledby="titre-catalogue" hidden>
+<div class="vide"><h1 id="titre-catalogue" tabindex="-1">Catalogue</h1><p>Choisis un parcours prêt à suivre et retrouve-le dans Mes parcours.</p></div>
+<div class="grille" id="parcours-catalogue"></div>
+</section>
 <div id="parcours" hidden>
 <div class="entete-parcours">
 <div id="discipline"></div>
@@ -617,6 +628,7 @@ fieldset input { accent-color: var(--accent); flex: none; }
 <div id="detail-contenu"></div>
 <button type="button" id="fermer-detail">Fermer</button>
 </dialog>
+<script src="catalogue.js"></script>
 <script src="model.js?v=2"></script>
 <script src="map.js?v=2"></script>
 <script>
@@ -634,6 +646,7 @@ let saveAccountState = null;
 let editingExercise = null;
 let openedAttempt = null;
 let workView = false;
+let catalogueVisible = false;
 let courseView = 'map';
 let detailId = null;
 
@@ -853,6 +866,44 @@ function focusSkill(id) {
   control?.focus();
 }
 
+function openCatalogueCourse(entry) {
+  const {course, exercises} = entry;
+  if (state.courses.some(item => item.id === course.id)) {
+    commit({...state, active:course.id});
+  } else {
+    const skills = course.skills.map(skill => ({...skill, ...state.library[skill.id]}));
+    putCourse({...course, skills}, mergeImportedExercises(course, exercises));
+  }
+  catalogueVisible = false;
+  workView = false;
+  render();
+  byId('titre').tabIndex = -1;
+  byId('titre').focus();
+}
+
+function renderCatalogue() {
+  const cards = catalogue.map(entry => {
+    const {course, exercises} = entry;
+    const card = element('article');
+    const followed = state.courses.some(item => item.id === course.id);
+    card.append(element('small', course.discipline), element('h2', course.title),
+      element('p', course.description),
+      element('p', course.skills.length + ' compétences · ' + exercises.length + ' exercices'));
+    const control = button(followed ? 'Ouvrir le parcours' : 'Suivre ce parcours', () => run(() => openCatalogueCourse(entry)));
+    control.className = 'primaire';
+    control.setAttribute('aria-label', control.textContent + ' « ' + course.title + ' »');
+    card.append(control);
+    return card;
+  });
+  byId('parcours-catalogue').replaceChildren(...cards);
+}
+
+byId('ouvrir-catalogue').onclick = () => {
+  catalogueVisible = !catalogueVisible;
+  render();
+  if (catalogueVisible) byId('titre-catalogue').focus();
+};
+
 function render() {
   const course = activeCourse();
   const list = byId('liste');
@@ -860,18 +911,25 @@ function render() {
   for (const item of state.courses) {
     const entry = button(item.title, () => run(() => {
       commit({...state, active:item.id});
+      catalogueVisible = false;
       render();
       byId('titre').tabIndex = -1;
       byId('titre').focus();
     }));
-    if (item.id === state.active) entry.setAttribute('aria-current', 'true');
+    if (!catalogueVisible && item.id === state.active) entry.setAttribute('aria-current', 'true');
     list.append(entry);
   }
 
-  byId('bienvenue').hidden = Boolean(course);
-  byId('parcours').hidden = !course;
+  byId('ouvrir-catalogue').setAttribute('aria-pressed', String(catalogueVisible));
+  byId('catalogue-parcours').hidden = !catalogueVisible;
+  byId('bienvenue').hidden = catalogueVisible || Boolean(course);
+  byId('parcours').hidden = catalogueVisible || !course;
   byId('exporter-parcours').disabled = !course;
   byId('exporter-progression').disabled = !course;
+  if (catalogueVisible) {
+    renderCatalogue();
+    return;
+  }
   if (!course) {
     if (byId('detail-competence').open) byId('detail-competence').close();
     return;
@@ -980,6 +1038,7 @@ function putCourse(course, exercises = state.exercises) {
     library[skill.id] = skillRecord(skill, library[skill.id]);
   }
   commit(prepareState({...state, courses, library, exercises, active:course.id}));
+  catalogueVisible = false;
 }
 
 byId('formulaire').addEventListener('submit', event => {
