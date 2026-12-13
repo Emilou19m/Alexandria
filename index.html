@@ -632,7 +632,7 @@ fieldset input { accent-color: var(--accent); flex: none; }
 <button type="button" id="fermer-detail">Fermer</button>
 </dialog>
 <script src="catalogue.js"></script>
-<script src="ordres.js"></script>
+<script src="ordres.js?v=2"></script>
 <script src="model.js?v=3"></script>
 <script src="map.js?v=2"></script>
 <script>
@@ -906,13 +906,25 @@ function focusSkill(id) {
   control?.focus();
 }
 
+function catalogueAdditions(entry, followed) {
+  const knownSkills = new Set(followed?.skills.map(skill => skill.id));
+  const skills = entry.course.skills.filter(skill => !knownSkills.has(skill.id));
+  const available = new Set([...knownSkills, ...skills.map(skill => skill.id)]);
+  const exercises = entry.exercises.filter(exercise =>
+    available.has(exercise.skillId) && !state.exercises[exercise.id]);
+  return {skills, exercises};
+}
+
 function openCatalogueCourse(entry) {
-  const {course, exercises} = entry;
-  if (state.courses.some(item => item.id === course.id)) {
-    commit({...state, active:course.id});
+  const followed = state.courses.find(item => item.id === entry.course.id);
+  const additions = catalogueAdditions(entry, followed);
+  if (followed && !additions.skills.length && !additions.exercises.length) {
+    commit({...state, active:followed.id});
   } else {
-    const skills = course.skills.map(skill => ({...skill, ...state.library[skill.id]}));
-    putCourse({...course, skills}, mergeImportedExercises(course, exercises));
+    const skills = [...(followed?.skills ?? []),
+      ...additions.skills.map(skill => ({...skill, ...state.library[skill.id]}))];
+    const course = {...(followed ?? entry.course), skills};
+    putCourse(course, mergeImportedExercises(course, additions.exercises));
   }
   catalogueVisible = false;
   workView = false;
@@ -925,11 +937,14 @@ function renderCatalogue() {
   const cards = catalogue.map(entry => {
     const {course, exercises} = entry;
     const card = element('article');
-    const followed = state.courses.some(item => item.id === course.id);
+    const followed = state.courses.find(item => item.id === course.id);
     card.append(element('small', course.discipline), element('h2', course.title),
       element('p', course.description),
       element('p', course.skills.length + ' compétences · ' + exercises.length + ' exercices'));
-    const control = button(followed ? 'Ouvrir le parcours' : 'Suivre ce parcours', () => run(() => openCatalogueCourse(entry)));
+    const additions = catalogueAdditions(entry, followed);
+    const label = !followed ? 'Suivre ce parcours' : additions.skills.length || additions.exercises.length
+      ? 'Ajouter les nouveautés' : 'Ouvrir le parcours';
+    const control = button(label, () => run(() => openCatalogueCourse(entry)));
     control.className = 'primaire';
     control.setAttribute('aria-label', control.textContent + ' « ' + course.title + ' »');
     card.append(control);
